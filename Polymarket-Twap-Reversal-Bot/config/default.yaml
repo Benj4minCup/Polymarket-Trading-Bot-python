@@ -1,0 +1,229 @@
+# Polymarket TWUP reverse bot — strike/spot + YES/NO books + Buy1 reversal entries.
+# Override with POLYBOT5M_ env vars
+
+bot:
+  dry_run: true
+  paper_trading: false
+  # Paper V2 (unused in monitor-only; kept for optional --paper runs).
+  paper_starting_usdc: 3000
+  paper_fee_bps: 0
+  paper_settlement_delay_min_s: 0.5
+  paper_settlement_delay_max_s: 2.0
+  paper_partial_fill_fraction_min: 0.5
+  paper_partial_fill_fraction_max: 1.0
+  paper_sell_limit_settle_ticks: 2
+  log_level: INFO
+  log_file: "logs/polybot5m.log"
+  log_append: false
+  log_timestamp_name: true
+
+api:
+  gamma_url: "https://gamma-api.polymarket.com"
+  clob_url: "https://clob.polymarket.com"
+  ws_url: "wss://ws-subscriptions-clob.polymarket.com"
+
+execution:
+  # Needed for live CLOB orders or split/redeem (private_key + CLOB API creds via .env).
+  enabled: true
+  balance_epsilon: 0.01
+  derive_clob_api_creds: true
+  builder_cred_rotation_seconds: 3600
+  builder_cred_rotation_stagger_markets: false
+  # Polygon RPC for on-chain CTF balanceOf (rem_YES/rem_NO). Unused when balance poll is 0.
+  rpc_url: "https://polygon-mainnet.g.alchemy.com/v2/XwoKGTuXJtL-R8bVNwO3N"
+  collateral_token: "0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB"
+
+price_feed:
+  # Strike (target): Polymarket /api/crypto/crypto-price openPrice (TWAP-aware Price to Beat).
+  # Fallback: Gamma eventMetadata → HTML scrape → Binance/Bybit kline.
+  provider: polymarket
+  # Live resolution price for [STRIKE_SPOT]:
+  #   polymarket_rtds — Polymarket RTDS TWAP relay (recommended; matches UI Current Price)
+  #   chainlink_twap  — Direct Chainlink Data Streams TWAP (needs real TWAP: 30s/60s feed IDs)
+  #   binance         — Binance ticker (legacy)
+  # Docs: https://docs.polymarket.com/market-data/chainlink-twap
+  spot_provider: polymarket_rtds
+  # USD offset subtracted from raw exchange spot before spot_minus_strike (binance only).
+  spot_difference_delta_usd: 2
+  spot_difference_delta_usd_btc: 2
+  spot_difference_delta_usd_eth: 0.00
+  spot_difference_delta_usd_sol: 0.000
+  spot_difference_delta_usd_xrp: 0.0000
+  spot_difference_delta_usd_doge: 0.0
+  spot_difference_delta_usd_hype: 0.0
+  spot_difference_delta_usd_bnb: 0.0
+  chainlink:
+    # Chainlink Data Streams (optional if spot_provider=polymarket_rtds)
+    streams_user_id: "3dddcacf-cd58-400d-96ad-4561e1bad861"
+    streams_secret: "634Cm1hdwyRhx0TRD5eZ5nRhql4q5AulZuqIHTnTJWh8xWKp4DY6E8Dq7qTSHW55XB1ijaMtCue2E0rD36nHNDC1j5dS15r381DpsuD9Q6XFCTaXHr959q1g395yMz3s"
+    candlestick_api_key: "a8e1e9ba-907e-46f0-b6a0-791a09e18d36"
+    poll_interval_s: 1.0
+    rest_url: "https://api.dataengine.chain.link"
+    ws_url: "wss://ws.dataengine.chain.link"
+    # WS primary + REST while WS is down/stale; runtime failover to RTDS if both stale.
+    prefer_ws: true
+    failover_stale_s: 25.0
+    
+# feed_ids:
+#       btc: "0x00039d9e45394f473ab1f050a1b963e6b05351e52d71e507509ada0c95ed75b8"
+#       eth: "0x000362205e10b3a147d02792eccee483dca6c7b44ecce7012cb8c6e0b68b3ae9"
+#       sol: "0x0003b778d3f6b2ac4991302b89cb313f99a42467d6c9c5f96f57c29c0d2bc24f"
+#       xrp: "0x0003c16c6aed42294f5cb4741f6e59ba2d728f0eae2eb9e6d3f555808c59fc45"
+#       bnb: "0x000335fd3f3ffa06cfd9297b97367f77145d7a5f132e84c736cc471dd98621fe"
+#       doge: "0x000356ca64d3b32135e17dc0dc721a645bf50d0303be8ceb2cdca0a50bab8fdc"
+#       hype: "0x0003d34539af562867c3cb309b59efccf40e74b404fb415eeb7699d61322aed9"
+
+
+
+
+    # Feed IDs from https://data.chain.link/streams — must be "TWAP: 30s" / "TWAP: 60s"
+    # (NOT CEX mid / RefPrice). Empty → RTDS fallback when using chainlink_twap.
+    # Do NOT reuse mid-price IDs (e.g. 0x00039d9e… BTC) here — they are rejected at runtime.
+    twap_30s_feed_ids: {btc: "0x00039d9e45394f473ab1f050a1b963e6b05351e52d71e507509ada0c95ed75b8", eth: "0x000362205e10b3a147d02792eccee483dca6c7b44ecce7012cb8c6e0b68b3ae9", sol: "0x0003b778d3f6b2ac4991302b89cb313f99a42467d6c9c5f96f57c29c0d2bc24f", xrp: "0x0003c16c6aed42294f5cb4741f6e59ba2d728f0eae2eb9e6d3f555808c59fc45"  }
+    twap_60s_feed_ids: {btc: "0x00039d9e45394f473ab1f050a1b963e6b05351e52d71e507509ada0c95ed75b8", eth: "0x000362205e10b3a147d02792eccee483dca6c7b44ecce7012cb8c6e0b68b3ae9", sol: "0x0003b778d3f6b2ac4991302b89cb313f99a42467d6c9c5f96f57c29c0d2bc24f", xrp: "0x0003c16c6aed42294f5cb4741f6e59ba2d728f0eae2eb9e6d3f555808c59fc45"  }
+    # Mid/ref spot for cl_btc / cl_eth log lines (Chainlink CEX mid streams — NOT TWAP).
+    mid_price_feed_ids: {btc: "0x00039d9e45394f473ab1f050a1b963e6b05351e52d71e507509ada0c95ed75b8", eth: "0x000362205e10b3a147d02792eccee483dca6c7b44ecce7012cb8c6e0b68b3ae9", sol: "0x0003b778d3f6b2ac4991302b89cb313f99a42467d6c9c5f96f57c29c0d2bc24f", xrp: "0x0003c16c6aed42294f5cb4741f6e59ba2d728f0eae2eb9e6d3f555808c59fc45"  }
+
+# liquidity_maker -------------------------------------------------------------------------------------------------------------
+liquidity_maker:
+  split_enabled: false
+  split_delay_seconds_after_epoch_start: 3
+  split_collateral_usdc: 0.5
+  split_approve_first: false
+  split_relayer_mode: auto
+  split_submit_approve_separately: true
+  split_clob_balance_sync_delay_s: 3
+  merge_enabled: false
+  merge_slugs: []
+  merge_delay_between_slugs_s: 2.0
+  redeem_enabled: false
+  redeem_async_enabled: false
+  redeem_delay_seconds: 150
+  redeem_per_symbol_gap_seconds: 10
+  redeem_retry_delay_seconds: 10
+  redeem_max_retries: 5
+  post_redeem_monitor_seconds: 0
+  trading_process_jsonl: "exports/trading_process.jsonl"
+  # full = INFLUENCE/MONITOR ticks + cycle events (preferred for monitor-only research)
+  trading_process_log_mode: full
+  trading_process_log_interval_s: 0
+  trading_process_log_stdout: false
+  opposite_bid_history_enabled: true
+
+  # Buy1 reversal: last 35s — opposite TWAP vs spot + rising ask + target ask >= 0.65
+  buy1_enabled: false
+  buy1_t_minus_max_s: 35.0
+  buy1_t_minus_min_s: 0.0
+  buy1_spot_abs_max: 30.0
+  buy1_twap_vs_spot_mult: 2.0
+  buy1_lookback_ticks: 5
+  buy1_min_best_ask: 0.65
+  buy1_limit_price: 0.99
+  buy1_size_shares: 10.0
+  buy1_max_buys_per_slug: 1
+  buy1_symbol: btc
+  buy1_epoch: 5m
+
+  # Buy2: same reversal gate as Buy1 + target best_ask >= 0.9, last 60s window.
+  buy2_enabled: false
+  buy2_t_minus_max_s: 45.0
+  buy2_t_minus_min_s: 0.0
+  buy2_spot_abs_max: 30.0
+  buy2_twap_vs_spot_mult: 2.0
+  buy2_lookback_ticks: 7
+  buy2_min_best_ask: 0.9
+  buy2_limit_price: 0.99
+  buy2_size_shares: 10.0
+  buy2_max_buys_per_slug: 1
+  buy2_symbol: btc
+  buy2_epoch: 5m
+
+  # Buy3: ETH 5m last 5s — rising ask + tight spread; |spot_minus_strike| < spot_abs_max
+  buy3_enabled: false
+  buy3_t_minus_max_s: 5.0
+  buy3_t_minus_min_s: 0.0
+  buy3_spot_abs_max: 1.5
+  buy3_rising_ask_ticks: 2
+  buy3_spread_lookback_ticks: 3
+  buy3_max_spread: 0.1
+  buy3_min_best_ask: 0.7
+  buy3_limit_price: 0.99
+  buy3_size_shares: 10.0
+  buy3_max_buys_per_slug: 1
+  buy3_symbol: eth
+  buy3_epoch: 5m
+
+  next_slug_prediction_enabled: false
+  next_slug_prediction_min_strength: 3.0
+  # ~120s into slug: SLUG_EARLY_TICK + SLUG_PREDICTION for current slug (ns_mrs_v3).
+  slug_early_prediction_enabled: true
+  slug_early_prediction_min_strength: 1.5
+  slug_early_prediction_min_spot_btc: 15.0
+  slug_early_prediction_t_minus_min: 180.0
+  slug_early_prediction_t_minus_max: 183.0
+  slug_early_prediction_late_join_enabled: true
+  slug_early_prediction_t_minus_late_min: 40.0
+  slug_prediction_model: ns_mrs_v3
+
+  # monitor settings ----------------------------------------------------------------------------------------------------------
+  stagger_delay_seconds: 0
+  export_dir: "exports"
+  cycles: 0
+  # Monitor tick interval; each tick REST-polls YES/NO CLOB /book.
+  monitor_poll_interval_s: 0.1
+  monitor_rest_book_timeout_s: 3.0
+  monitor_balance_refresh_timeout_s: 3.0
+  monitor_balance_force_refresh_min_s: 1.0
+  # Merged wave: more symbols/epochs need a bit more collect time.
+  monitor_wave_collect_timeout_s: 5.0
+  # User WS for order/trade events when wallet creds are present.
+  monitor_user_ws_enabled: true
+  # 0 = rem_YES/rem_NO stay 0 (no wallet / RPC balance polls).
+  monitor_balance_poll_interval_s: 0
+  monitor_log_interval_s: 0.1
+  monitor_verbose_seconds_before_end: 165
+  log_strike_spot_interval_s: 0.1
+  # Chainlink mid/ref spot under each [STRIKE_SPOT] line (🟢cl_btc=…); TWAP remains primary for strike math.
+  chainlink_spot_log_enabled: true
+  # STRIKE_SPOT: difference_rate = sms / mean(sms) over this many seconds (0 = off).
+  spot_minus_strike_difference_rate_lookback_s: 5
+
+  # Explicit markets: all assets × 5m and 15m (do not use duplicate epoch/symbols keys).
+  markets:
+    # - {symbol: btc, epoch: 5m}
+    - {symbol: eth, epoch: 5m}
+    # - {symbol: sol, epoch: 5m}
+    # - {symbol: xrp, epoch: 5m}
+    # - {symbol: doge, epoch: 5m}
+    # - {symbol: hype, epoch: 5m}
+    # - {symbol: bnb, epoch: 5m}
+    # - {symbol: btc, epoch: 15m}
+    # - {symbol: eth, epoch: 15m}
+    # - {symbol: sol, epoch: 15m}
+    # - {symbol: xrp, epoch: 15m}
+    # - {symbol: doge, epoch: 15m}
+    # - {symbol: hype, epoch: 15m}
+    # - {symbol: bnb, epoch: 15m}
+
+# backtest settings------------------------------------------------------------------------------------------------------------
+
+backtest:
+  hedge_without_chain_compare: true
+  sell_without_strike_spot_margin: true
+  log_file: "logs/backtest/"
+  log_append: false
+  log_timestamp_name: true
+  simulation:
+    enabled: false
+    latency_ms_min: 50
+    latency_ms_max: 500
+    fee_bps: 0
+    limit_order_fill_probability: 0.92
+    market_style_sell: true
+    random_seed: 42
+    risk:
+      spread_widen_seconds_before_end: 30
+      spread_widen_depth_mult: 0.55
+      liquidity_eviction_probability: 0.05
+      eviction_size_fraction: 0.35
+      no_exit_liquidity_probability: 0.02

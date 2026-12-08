@@ -1,0 +1,7 @@
+/target
+logs/
+.env
+users/
+history/
+data/
+whale_updown_monitor.yaml

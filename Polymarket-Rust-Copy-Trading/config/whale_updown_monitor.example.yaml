@@ -1,0 +1,37 @@
+# Example: whale Up/Down monitor (see Polymarket docs — https://docs.polymarket.com/)
+#
+# Copy to e.g. config/whale_updown_monitor.yaml and pass the path as the first CLI arg,
+# or set WHALE_UPDOWN_CONFIG to that path.
+
+output_dir: ./data/whale_updown_snapshots
+
+# rtds — Polymarket RTDS WebSocket (global trades, filtered to whales)
+# mempool — Polygon pending-tx WSS (Alchemy / QuickNode)
+# poll — HTTP poll Data API /activity per whale
+mode: rtds
+
+whales:
+  - "0xc2e010544c47ed9cc1b56afb78f3858114be129b"
+
+filters:
+  intervals:
+    - "5m"
+    - "15m"
+  assets:
+    - "BTC"
+    - "SOL"
+    - "ETH"
+    - "XRP"
+
+poll:
+  interval_secs: 12
+  request_timeout_ms: 15000
+
+# Required when mode is mempool.
+mempool:
+  wss_url: "${POLYGON_WSS_URL}"
+  ws_provider: ALCHEMY
+  to_addresses: []
+  ping_timeout_ms: 180000
+
+data_api_base: "https://data-api.polymarket.com"

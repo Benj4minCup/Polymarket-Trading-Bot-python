@@ -1,0 +1,21 @@
+{
+  "trade_count": 101,
+  "win_rate_pct": 74.26,
+  "total_pnl": 1523.0,
+  "baseline_no_sms": {
+    "trade_count": 152,
+    "win_rate_pct": 67.76,
+    "total_pnl": 201.0
+  },
+  "params": {
+    "sms_filters_enabled": true,
+    "yes_spot_minus_strike_btc_min": -20.0,
+    "yes_max_spot_minus_strike_btc_min": 0.0,
+    "yes_averge_spot_minus_btc_min": 10.0,
+    "yes_abs_spot_minus_strike_eth_max": 2.5,
+    "no_spot_minus_strike_btc_max": 25.0,
+    "no_min_spot_minus_strike_btc_max": -15.0,
+    "no_averge_spot_minus_btc_max": 25.0,
+    "no_abs_spot_minus_strike_eth_max": 4.0
+  }
+}

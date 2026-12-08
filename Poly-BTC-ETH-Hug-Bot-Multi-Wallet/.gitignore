@@ -1,0 +1,43 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+.venv/
+venv/
+env/
+
+.env
+.env.local
+.env.production
+
+logs/
+*.log
+
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+node_modules/
+dashboard/dist/
+
+.chromadb/
+*.db
+
+# NDJSON process log (can exceed GitHub's 100MB file limit)
+exports/trading_process.jsonl
+
+.DS_Store
+Thumbs.db
+
+# NDJSON process log (can exceed GitHub's 100MB file limit)
+exports/trading_process.jsonl
+# Large pickle caches (exceed GitHub's 100MB file limit)
+exports/*.pkl
+exports/.buy1_raw_cache.pkl
