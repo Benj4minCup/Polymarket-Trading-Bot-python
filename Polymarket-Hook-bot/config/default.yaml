@@ -1,0 +1,191 @@
+# Polymarket monitor → redeem
+# Override with POLYBOT5M_ env vars
+
+bot:
+  dry_run: false
+  # Paper V2: starting bankroll per market; fee_bps on each fill’s notional (0 = off).
+  paper_starting_usdc: 3000
+  paper_fee_bps: 0
+  paper_settlement_delay_min_s: 0.5
+  paper_settlement_delay_max_s: 2.0
+  paper_partial_fill_fraction_min: 0.5
+  paper_partial_fill_fraction_max: 1.0
+  # SELL limit fills settle after N monitor poll ticks (not wall-clock delay).
+  paper_sell_limit_settle_ticks: 2
+  # Optional tighter range for FAK buys (defaults to paper_partial_fill_*).
+  # paper_fak_partial_fill_fraction_min: 0.4
+  # paper_fak_partial_fill_fraction_max: 0.95
+  log_level: INFO
+  log_file: "logs/polybot5m.log"
+  log_append: false
+  log_timestamp_name: true
+
+api:
+  gamma_url: "https://gamma-api.polymarket.com"
+  clob_url: "https://clob.polymarket.com"
+  ws_url: "wss://ws-subscriptions-clob.polymarket.com"
+
+execution:
+  balance_epsilon: 0.01
+  derive_clob_api_creds: true
+  builder_cred_rotation_seconds: 3600
+  builder_cred_rotation_stagger_markets: false
+  # Polygon RPC for on-chain CTF balanceOf (rem_YES/rem_NO after split). Override via POLYBOT5M_EXECUTION__RPC_URL.
+  rpc_url: "https://polygon-mainnet.g.alchemy.com/v2/XwoKGTuXJtL-R8bVNwO3N"
+  # pUSD (V2 collateral for split + redeem)
+  collateral_token: "0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB"
+
+price_feed:
+  provider: chainlink
+  spot_provider: coinbase
+  chainlink_spot_poll_interval_s: 5.0
+  coinbase_spot_difference_delta_usd: 2
+  coinbase_spot_difference_delta_usd_btc: 2
+  coinbase_spot_difference_delta_usd_eth: 0.00
+  coinbase_spot_difference_delta_usd_sol: 0.000
+  coinbase_spot_difference_delta_usd_xrp: 0.0000
+  chainlink:
+    # Prefer POLYBOT5M_PRICE_FEED__CHAINLINK__STREAMS_USER_ID / __STREAMS_SECRET
+    streams_user_id: "bbc64117-eeff-4702-94eb-71dca4461ec9"
+    streams_secret: "BV90940Ngste57OGCuqj31064q6sbv12mcpS0Kp9ZD3C34uC4QpyVp25cPa3ENTO9bL1gavlhC5ASQLbKxkDxm9bKKQAzDE1hRc7MIp8IGZ7c51cZ5gShFmE4GnJ4rI8"
+    feed_ids:
+     btc: "0x00039d9e45394f473ab1f050a1b963e6b05351e52d71e507509ada0c95ed75b8"
+     eth: "0x000362205e10b3a147d02792eccee483dca6c7b44ecce7012cb8c6e0b68b3ae9"
+     sol: "0x0003b778d3f6b2ac4991302b89cb313f99a42467d6c9c5f96f57c29c0d2bc24f"
+     xrp: "0x0003c16c6aed42294f5cb4741f6e59ba2d728f0eae2eb9e6d3f555808c59fc45"
+
+#redeem settings------------------------------------------------------------------------------------------------------------
+liquidity_maker:
+  split_enabled: false
+  split_delay_seconds_after_epoch_start: 3
+  split_collateral_usdc: 0.5
+  # true: submit pUSD approve(adapter) before split when CLOB allowance is low
+  split_approve_first: false
+  # auto picks deposit_wallet if pUSD is there, else Safe; safe uses official RelayClient.execute
+  split_relayer_mode: auto
+  split_submit_approve_separately: true
+  # Wait for relayer confirm, then sync YES/NO via CLOB SDK (signature_type=3).
+  split_clob_balance_sync_delay_s: 3
+  # Merge YES+NO → pUSD for listed slugs once at startup (before trading cycles)
+  merge_enabled: false
+  merge_slugs:
+    - btc-updown-5m-1779390300
+    - btc-updown-5m-1779388800
+    - btc-updown-5m-1779262800
+    - btc-updown-5m-1779262500
+    
+  merge_delay_between_slugs_s: 2.0
+  redeem_enabled: false
+  redeem_async_enabled: true
+  redeem_delay_seconds: 150
+  # btc at redeem_delay after epoch end; eth/sol/xrp +10s each (one relayer tx at a time).
+  redeem_per_symbol_gap_seconds: 10
+  redeem_retry_delay_seconds: 10
+  redeem_max_retries: 5
+  post_redeem_monitor_seconds: 0
+  trading_process_jsonl: "exports/trading_process.jsonl"
+  trading_process_log_mode: trades # trades | full
+  trading_process_log_interval_s: 0
+  trading_process_log_stdout: false
+  opposite_bid_history_enabled: true
+  # Log SLUG_NEXT_PREDICTION after each BTC slug (ns_mrs_v1 mean-reversion model).
+  next_slug_prediction_enabled: false
+  next_slug_prediction_min_strength: 3.0
+  # ~120s into slug: SLUG_EARLY_TICK + SLUG_PREDICTION for current slug (ns_mrs_v3).
+  slug_early_prediction_enabled: true
+  slug_early_prediction_min_strength: 1.5
+  slug_early_prediction_min_spot_btc: 15.0
+  slug_early_prediction_t_minus_min: 180.0
+  slug_early_prediction_t_minus_max: 183.0
+  slug_early_prediction_late_join_enabled: true
+  slug_early_prediction_t_minus_late_min: 40.0
+  slug_prediction_model: ns_mrs_v3
+
+  # Buy1/Buy2: in last buy1_t_minus_max_s — N consecutive ticks of rising best_ask → GTC buy;
+  # trigger only when chosen side best_ask is in [buy1_min_best_ask, buy1_max_best_ask].
+  # next monitor tick → opposite-side GTC buy (buy2 requires buy1_enabled).
+  buy1_enabled: true
+  buy2_enabled: false
+  buy1_t_minus_max_s: 10.0
+  buy_consecutive_ticks: 3
+  buy_max_pairs_per_slug: 1
+  buy_limit_price: 0.99
+  buy_size_shares: 50.0
+  buy1_min_best_ask: 0.58
+  buy1_max_best_ask: 0.90
+  # Optional Buy1 gate: YES when spot_minus_strike_btc in [min, max]; NO in [-max, -min].
+  buy1_spot_filter_enabled: true
+  buy1_min_spot_minus_strike_btc: 5.0
+  buy1_max_spot_minus_strike_btc: 21.0
+  # Risk1: after Buy1 fill (MATCHED/MINED/CONFIRMED) within buy1_t_minus_max_s — if bought-side
+  # best_ask < threshold for one tick: optionally SELL bought @ risk1_sell_price and/or BUY opposite
+  # @ risk1_hedge_buy_price with risk1_hedge_size_mult × fill size (each leg toggled independently).
+  # Pending Buy1 is registered before submit to avoid fill races.
+  risk1_enabled: true
+  risk1_sell_enable: false
+  risk1_buy_opposite_enable: true
+  risk1_best_ask_threshold: 0.50
+  risk1_sell_price: 0.01
+  risk1_hedge_buy_price: 0.99
+  risk1_hedge_size_mult: 1.0
+  # Risk2: after Buy1 fill (MATCHED/MINED/CONFIRMED) within buy1_t_minus_max_s — if spot_minus_strike_btc
+  # crosses side threshold for one tick: BUY opposite @ risk2_hedge_buy_price with size mult × fill size.
+  # Mutually exclusive with Risk1 per slug (first trigger wins; at most one opposite hedge buy).
+  risk2_enabled: true
+  risk2_hedge_buy_price: 0.99
+  risk2_yes_max_spot_minus_strike_btc: 3.5
+  risk2_no_min_spot_minus_strike_btc: -3.6
+  risk2_yes_hedge_size_mult: 1.0
+  risk2_no_hedge_size_mult: 1.0
+  
+  btc_buy_enable: true
+  eth_buy_enable: false
+  sol_buy_enable: false
+  xrp_buy_enable: false
+
+  # monitor settings------------------------------------------------------------------------------------------------------------
+  stagger_delay_seconds: 0
+  export_dir: "exports"
+  cycles: 0
+  # Monitor tick interval; each tick REST-polls YES/NO CLOB /book.
+  monitor_poll_interval_s: 0.1
+  monitor_rest_book_timeout_s: 3.0
+  monitor_balance_refresh_timeout_s: 3.0
+  monitor_balance_force_refresh_min_s: 1.0
+  monitor_wave_collect_timeout_s: 3.0
+  # CLOB user channel WS (orders/trades) per market — requires API_KEY/SECRET/PASSPHRASE.
+  monitor_user_ws_enabled: true
+  # YES/NO remaining shares: on-chain CTF via execution.rpc_url (0 = disable rem_YES/rem_NO).
+  # Avoid sub-second polling — CLOB balance-allowance/update is rate-limited by Cloudflare.
+  monitor_balance_poll_interval_s: 2.0
+  monitor_log_interval_s: 0.1
+  monitor_verbose_seconds_before_end: 165
+  log_strike_spot_interval_s: 0.1
+  # STRIKE_SPOT: difference_rate = sms / mean(sms) over this many seconds (0 = off).
+  spot_minus_strike_difference_rate_lookback_s: 5
+
+  epoch: 5m
+  symbols: [btc,eth,sol,xrp]
+
+# backtest settings------------------------------------------------------------------------------------------------------------
+
+backtest:
+  hedge_without_chain_compare: true
+  sell_without_strike_spot_margin: true
+  log_file: "logs/backtest/"
+  log_append: false
+  log_timestamp_name: true
+  simulation:
+    enabled: false
+    latency_ms_min: 50
+    latency_ms_max: 500
+    fee_bps: 0
+    limit_order_fill_probability: 0.92
+    market_style_sell: true
+    random_seed: 42
+    risk:
+      spread_widen_seconds_before_end: 30
+      spread_widen_depth_mult: 0.55
+      liquidity_eviction_probability: 0.05
+      eviction_size_fraction: 0.35
+      no_exit_liquidity_probability: 0.02
