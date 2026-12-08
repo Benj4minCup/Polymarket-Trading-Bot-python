@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "polybot5m"
 version = "0.2.0"
-description = "Polymarket bot — split pUSD via V2 adapters, monitor, redeem"
+description = "Polymarket Hook bot — late-slug rising-ask buys and post-fill hedges on CLOB V2"
 requires-python = ">=3.11"
 dependencies = [
     "aiohttp>=3.9",
@@ -36,7 +36,6 @@ dev = [
 [project.scripts]
 polybot5m = "polybot5m.cli:cli"
 polybot5m-backtest = "polybot5m.backtest.cli:main"
-polybot5m-dashboard = "polybot5m.dashboard.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/polybot5m"]

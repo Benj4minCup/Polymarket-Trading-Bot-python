@@ -19,9 +19,10 @@ This bot targets **production V2** at `https://clob.polymarket.com`.
 ### 1. Install V2 SDK
 
 ```bash
-pip install -e ".[relayer,telegram]"
-# requires py-clob-client-v2 from pyproject.toml
+pip install -e ".[dev]"
 ```
+
+`pyproject.toml` depends on `py-clob-client-v2`. There is no `telegram` extra.
 
 Do **not** use legacy `py-clob-client` — V1-signed orders fail on production.
 
